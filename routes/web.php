@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AprovacaoController;
 use App\Http\Controllers\IndexController;
+use App\Http\Controllers\MacController;
 use App\Http\Controllers\SolicitacaoController;
 use App\Http\Middleware\SomenteRedeWifi;
 use Illuminate\Support\Facades\Route;
@@ -28,3 +29,7 @@ Route::get('/aprovacoes/{solicitacao}', [AprovacaoController::class, 'show']);
 Route::patch('/aprovacoes/{solicitacao}/aprovar', [AprovacaoController::class, 'aprovar']);
 Route::patch('/aprovacoes/{solicitacao}/rejeitar', [AprovacaoController::class, 'rejeitar']);
 Route::delete('/aprovacoes/{solicitacao}', [AprovacaoController::class, 'destroy']); // admin
+
+// Admin: libera MAC direto, sem o formulário do portal
+Route::get('/macs/create', [MacController::class, 'create']);
+Route::post('/macs', [MacController::class, 'store']);

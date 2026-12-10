@@ -16,6 +16,11 @@ $menu = [
         'url' => '/aprovacoes/todas',
         'can' => 'admin',
     ],
+    [
+        'text' => '<i class="fas fa-plus"></i> Inserir MAC',
+        'url' => '/macs/create',
+        'can' => 'admin',
+    ],
 ];
 
 $right_menu = [
