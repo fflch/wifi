@@ -15,6 +15,13 @@
     MAC: <code>{{ $solicitacao->visitante->mac }}</code> <br>
     Motivo: {{ $solicitacao->motivo }} <br>
     Solicitado em {{ $solicitacao->created_at->format('d/m/Y H:i') }} <br>
+    @if($solicitacao->convite)
+        Código de convite: <code>{{ $solicitacao->convite->codigo }}</code>
+        @if($solicitacao->convite->trashed()) <span class="badge badge-secondary">excluído</span> @endif <br>
+    @endif
+    @if($solicitacao->expira_em && in_array($solicitacao->status, ['aprovado', 'bloqueado']))
+        Acesso até {{ $solicitacao->expira_em->format('d/m/Y H:i') }} <br>
+    @endif
     @if($solicitacao->user)
         <b>{{ ucfirst($solicitacao->status) }} por {{ $solicitacao->user->name }}</b>
         em {{ $solicitacao->latestStatus()->created_at->format('d/m/Y H:i') }}

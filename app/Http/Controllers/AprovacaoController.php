@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\SolicitacaoDecididaMail;
 use App\Models\Solicitacao;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 
@@ -79,6 +80,8 @@ class AprovacaoController extends Controller
 
     /**
      * Aprova. A mensagem ao visitante é opcional.
+     * "validade" (opcional): data até a qual o acesso vale; em branco = sem prazo.
+     * Passada a data, app:expira-acessos bloqueia o MAC.
      */
     public function aprovar(Request $request, Solicitacao $solicitacao)
     {
@@ -90,9 +93,13 @@ class AprovacaoController extends Controller
 
         $request->validate([
             'mensagem' => 'nullable|max:1000',
+            'validade' => 'nullable|date|after_or_equal:today',
+        ], [
+            'validade.after_or_equal' => 'A data limite do acesso não pode ser no passado.',
         ]);
 
         $solicitacao->user_id = auth()->user()->id;
+        $solicitacao->expira_em = $request->filled('validade') ? Carbon::parse($request->validade)->endOfDay() : null;
         $solicitacao->save();
         $solicitacao->setStatus('aprovado', $request->mensagem);
 
@@ -100,7 +107,9 @@ class AprovacaoController extends Controller
             new SolicitacaoDecididaMail($solicitacao, 'aprovada', auth()->user()->name, $request->mensagem)
         );
 
-        return back()->with('alert-success', 'Acesso liberado para '.$solicitacao->visitante->nome.'.');
+        $prazo = $solicitacao->expira_em ? ' até '.$solicitacao->expira_em->format('d/m/Y H:i') : '';
+
+        return back()->with('alert-success', 'Acesso liberado para '.$solicitacao->visitante->nome.$prazo.'.');
     }
 
     /**

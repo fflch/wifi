@@ -22,6 +22,14 @@ class Visitante extends Model implements Auditable
     }
 
     /**
+     * Solicitação mais recente (ULID desempata as criadas no mesmo segundo)
+     */
+    public function ultimaSolicitacao()
+    {
+        return $this->solicitacoes()->latest()->orderByDesc('id')->first();
+    }
+
+    /**
      * Converte qualquer formato de MAC para aa:bb:cc:dd:ee:ff
      * Ex.: AA-BB-CC-DD-EE-FF, aabb.ccdd.eeff, AABBCCDDEEFF
      */
@@ -51,13 +59,17 @@ class Visitante extends Model implements Auditable
 
     /**
      * Mantém a tabela radcheck do FreeRADIUS em dia:
-     * se o visitante tem alguma solicitação aprovada, o MAC entra; senão, sai.
+     * se o visitante tem alguma solicitação aprovada e dentro do prazo, o MAC entra; senão, sai.
      */
     public function sincronizarRadius()
     {
         RadCheck::where('username', $this->mac_radius)->delete();
 
-        if ($this->solicitacoes()->currentStatus('aprovado')->exists()) {
+        $aprovada = $this->solicitacoes()->currentStatus('aprovado')
+            ->where(fn ($q) => $q->whereNull('expira_em')->orWhere('expira_em', '>', now()))
+            ->exists();
+
+        if ($aprovada) {
             $radcheck = new RadCheck;
             $radcheck->username = $this->mac_radius;
             $radcheck->attribute = 'Auth-Type';

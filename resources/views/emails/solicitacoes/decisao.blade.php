@@ -15,6 +15,9 @@
 
 @if($decisao == 'aprovada')
     <p>Seu dispositivo já pode navegar. Se ainda não conseguir, desconecte e conecte de novo à rede Wi-Fi.</p>
+    @if($solicitacao->expira_em)
+        <p>O acesso vale até <b>{{ $solicitacao->expira_em->format('d/m/Y H:i') }}</b>.</p>
+    @endif
 @elseif($devolvida)
     <p>Sua solicitação foi encaminhada para outra pessoa avaliar. Você receberá um novo e-mail quando houver uma decisão.</p>
 @elseif($linkReavaliacao)

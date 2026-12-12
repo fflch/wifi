@@ -22,7 +22,15 @@
                 <td><code>{{ $solicitacao->visitante->mac }}</code></td>
                 <td>{{ $solicitacao->visitante->documento }}</td>
                 <td>{{ Str::limit($solicitacao->motivo, 80) }}</td>
-                <td><span class="badge badge-{{ $solicitacao->cor() }}">{{ $solicitacao->status }}</span></td>
+                <td>
+                    <span class="badge badge-{{ $solicitacao->cor() }}">{{ $solicitacao->status }}</span>
+                    @if($solicitacao->convite_id)
+                        <br><small class="text-muted">por código de convite</small>
+                    @endif
+                    @if($solicitacao->expira_em && $solicitacao->status == 'aprovado')
+                        <br><small class="text-muted">até {{ $solicitacao->expira_em->format('d/m/Y H:i') }}</small>
+                    @endif
+                </td>
                 <td>
                     @if($solicitacao->user)
                         {{ $solicitacao->user->name }}<br>

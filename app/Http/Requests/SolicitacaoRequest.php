@@ -20,6 +20,7 @@ class SolicitacaoRequest extends FormRequest
             'telefone' => 'nullable|max:20',
             'motivo' => 'required|min:10|max:500',
             'mac' => 'required|mac_address',
+            'codigo' => 'nullable|max:32',
         ];
 
         return $rules;

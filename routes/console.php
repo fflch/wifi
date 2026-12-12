@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Pendentes há mais de 1 hora são rejeitadas automaticamente
 Schedule::command('app:rejeita-pendentes')->everyMinute()->withoutOverlapping();
+
+// Acessos aprovados com prazo vencido (aprovação com data limite ou código de convite) são bloqueados
+Schedule::command('app:expira-acessos')->everyMinute()->withoutOverlapping();

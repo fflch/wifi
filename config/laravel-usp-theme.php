@@ -12,6 +12,11 @@ $menu = [
         'can' => 'autorizador',
     ],
     [
+        'text' => '<i class="fas fa-ticket-alt"></i> Códigos de Convite',
+        'url' => '/convites',
+        'can' => 'autorizador',
+    ],
+    [
         'text' => '<i class="fas fa-list"></i> Todas as Solicitações',
         'url' => '/aprovacoes/todas',
         'can' => 'admin',

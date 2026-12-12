@@ -17,6 +17,15 @@
         <textarea name="mensagem" rows="2" class="form-control mb-2"
             placeholder="Mensagem ao visitante ({{ $podeAprovar ? 'opcional ao aprovar, ' : '' }}obrigatória ao rejeitar)">{{ $doFormulario ? old('mensagem') : '' }}</textarea>
 
+        @if($podeAprovar)
+            <div class="form-group mb-2">
+                <label class="small mb-0" for="validade-{{ $solicitacao->id }}">Ao aprovar, liberar até <span class="text-muted">(opcional; em branco = sem prazo)</span></label>
+                <input type="date" name="validade" id="validade-{{ $solicitacao->id }}" class="form-control form-control-sm"
+                    min="{{ now()->format('Y-m-d') }}" value="{{ $doFormulario ? old('validade') : '' }}">
+                <small class="form-text text-muted mt-0">Passado o dia, o acesso é bloqueado. O visitante pode pedir de novo.</small>
+            </div>
+        @endif
+
         @if($podeRejeitar)
             <div class="form-check mb-2">
                 <input type="checkbox" name="devolver" value="1" class="form-check-input" id="devolver-{{ $solicitacao->id }}">

@@ -10,16 +10,32 @@
             <div class="icon bg-success">&#10003;</div>
             <h1 class="text-success">Acesso Liberado!</h1>
             <p class="muted">Seu acesso à rede Wi-Fi de visitantes da FFLCH-USP foi autorizado.</p>
-            @if($solicitacao->user)
+            @if($solicitacao->convite_id && $solicitacao->user)
+                <p class="muted">Liberado pelo código de convite de <strong>{{ $solicitacao->user->name }}</strong>.</p>
+            @elseif($solicitacao->user)
                 <p class="muted">Aprovado por <strong>{{ $solicitacao->user->name }}</strong>.</p>
             @endif
-            @if($solicitacao->mensagem())
+            @if($solicitacao->expira_em)
+                <div class="info"><small>Acesso válido até</small><strong>{{ $solicitacao->expira_em->format('d/m/Y H:i') }}</strong></div>
+            @endif
+            @if($solicitacao->mensagem() && ! $solicitacao->convite_id)
                 <div class="info"><small>Mensagem</small>{{ $solicitacao->mensagem() }}</div>
             @endif
 
             <div class="alert alert-info">
                 <strong>Desligue e ligue o Wi-Fi</strong> do seu dispositivo para conectar na internet.
             </div>
+
+        @elseif($solicitacao->status == 'bloqueado')
+            <div class="icon bg-danger">&#10005;</div>
+            <h1 class="text-danger">Acesso Encerrado</h1>
+            @if($solicitacao->mensagem())
+                <div class="info"><small>Motivo</small>{{ $solicitacao->mensagem() }}</div>
+            @endif
+            <p class="muted small">
+                Para pedir acesso de novo (com outro motivo ou outro código de convite),
+                conecte-se à rede Wi-Fi de visitantes e abra o navegador.
+            </p>
 
         @elseif($solicitacao->status == 'rejeitado')
             <div class="icon bg-danger">&#10005;</div>
@@ -39,8 +55,9 @@
                     <div class="info"><small>Motivo</small>{{ $solicitacao->mensagem() }}</div>
                 @endif
                 <p class="muted small">
-                    Se discordar, peça uma segunda avaliação pelo link enviado para o seu e-mail
-                    ou conectando-se à rede Wi-Fi de visitantes e abrindo o navegador.
+                    Se discordar, peça uma segunda avaliação pelo link enviado para o seu e-mail.
+                    Você também pode fazer um novo pedido (com outro motivo ou com um código de convite)
+                    conectando-se à rede Wi-Fi de visitantes e abrindo o navegador.
                 </p>
             @endif
 

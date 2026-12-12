@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SolicitacaoRequest;
 use App\Mail\SegundaAvaliacaoMail;
+use App\Models\Convite;
 use App\Models\Solicitacao;
 use App\Models\Visitante;
 use Illuminate\Http\Request;
@@ -37,23 +38,19 @@ class SolicitacaoController extends Controller
         $mac = Visitante::normalizaMac($request->client_mac);
         $visitante = Visitante::where('mac', $mac)->first();
 
-        // Visitante que já pediu acesso vai direto para a tela de status
-        if ($visitante) {
-            $solicitacao = $visitante->solicitacoes()->latest()->first();
+        $anterior = $visitante?->ultimaSolicitacao();
 
-            // Rejeitada (por alguém ou automaticamente): vai direto para o pedido de reavaliação,
-            // pelo mesmo link assinado do e-mail, gerado na hora
-            if ($solicitacao && $solicitacao->status == 'rejeitado') {
-                return redirect($solicitacao->linkReavaliacao(absoluto: false));
-            }
-
-            if ($solicitacao) {
-                return redirect("/solicitar/{$solicitacao->id}");
-            }
+        // Pendente ou aprovada: vai direto para a tela de status
+        if ($anterior && ! $anterior->encerrada()) {
+            return redirect("/solicitar/{$anterior->id}");
         }
 
+        // Rejeitada ou bloqueada (prazo, código excluído...): pode pedir de novo, com outro motivo,
+        // outro código de convite ou sem código. Rejeitada por alguém: também pode pedir segunda avaliação
         return view('solicitacoes.create', [
             'mac' => $mac,
+            'visitante' => $visitante,
+            'anterior' => $anterior,
         ]);
     }
 
@@ -61,10 +58,19 @@ class SolicitacaoController extends Controller
     {
         $visitante = Visitante::firstOrNew(['mac' => $request->mac]);
 
-        // Já tem solicitação: não cria outra, mostra a existente
-        $existente = $visitante->solicitacoes()->latest()->first();
-        if ($existente) {
+        // Já tem solicitação pendente ou aprovada: não cria outra, mostra a existente
+        $existente = $visitante->exists ? $visitante->ultimaSolicitacao() : null;
+        if ($existente && ! $existente->encerrada()) {
             return redirect("/solicitar/{$existente->id}");
+        }
+
+        // Código informado tem que ser válido (existe, não excluído, dentro da validade)
+        $convite = null;
+        if ($request->filled('codigo')) {
+            $convite = Convite::valido($request->codigo);
+            if (! $convite) {
+                return back()->withInput()->withErrors(['codigo' => 'Código de convite inválido ou expirado. Confira o código ou deixe o campo em branco para pedir a aprovação de um docente ou funcionário.']);
+            }
         }
 
         $visitante->nome = $request->nome;
@@ -76,6 +82,19 @@ class SolicitacaoController extends Controller
         $solicitacao = new Solicitacao;
         $solicitacao->visitante_id = $visitante->id;
         $solicitacao->motivo = $request->motivo;
+
+        // Com código válido não passa por autorização: já entra aprovada em nome de quem criou o código,
+        // até a validade do código
+        if ($convite) {
+            $solicitacao->convite_id = $convite->id;
+            $solicitacao->user_id = $convite->user_id;
+            $solicitacao->expira_em = $convite->valido_ate;
+            $solicitacao->save();
+            $solicitacao->setStatus('aprovado', Solicitacao::APROVADA_POR_CONVITE.$convite->codigo);
+
+            return redirect("/solicitar/{$solicitacao->id}");
+        }
+
         $solicitacao->save();
         $solicitacao->setStatus('pendente');
 
@@ -147,7 +166,9 @@ class SolicitacaoController extends Controller
 
     private function linkValido(Request $request, Solicitacao $solicitacao)
     {
+        // Só a solicitação mais recente: se o visitante já fez um novo pedido, o link antigo não vale
         return $solicitacao->status == 'rejeitado'
-            && $solicitacao->latestStatus()->id == $request->query('rejeicao');
+            && $solicitacao->latestStatus()->id == $request->query('rejeicao')
+            && $solicitacao->visitante->ultimaSolicitacao()->is($solicitacao);
     }
 }

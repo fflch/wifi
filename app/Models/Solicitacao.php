@@ -10,7 +10,9 @@ use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\ModelStatus\HasStatuses;
 
 /**
- * Status (spatie/laravel-model-status): pendente, aprovado, rejeitado.
+ * Status (spatie/laravel-model-status): pendente, aprovado, rejeitado, bloqueado.
+ * Bloqueado: o acesso aprovado acabou (prazo vencido ou código de convite excluído).
+ * Rejeitada ou bloqueada, o visitante pode fazer um novo pedido pelo portal.
  */
 class Solicitacao extends Model implements Auditable
 {
@@ -28,8 +30,22 @@ class Solicitacao extends Model implements Auditable
 
     const REABERTA_NOVO_MOTIVO = 'Reaberta pelo visitante com novo motivo';
 
+    // Início da mensagem da aprovação automática por código de convite
+    const APROVADA_POR_CONVITE = 'Código de convite ';
+
+    const BLOQUEIO_PRAZO = 'Prazo de acesso encerrado';
+
+    const BLOQUEIO_CONVITE_EXCLUIDO = 'Código de convite excluído';
+
     // Quem aprovou/rejeitou já fica registrado no audit de status (ver AppServiceProvider)
     protected $auditExclude = ['user_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'expira_em' => 'datetime',
+        ];
+    }
 
     public function visitante()
     {
@@ -45,6 +61,14 @@ class Solicitacao extends Model implements Auditable
     }
 
     /**
+     * Código de convite usado (inclusive excluído, para o histórico)
+     */
+    public function convite()
+    {
+        return $this->belongsTo(Convite::class)->withTrashed();
+    }
+
+    /**
      * Histórico da solicitação, do mais antigo ao mais recente, montado a partir da auditoria.
      * Cada item: data, quem, acao, detalhe, ip
      */
@@ -52,6 +76,7 @@ class Solicitacao extends Model implements Auditable
     {
         $historico = [];
 
+        $quem = null;
         foreach ($this->audits()->with('user')->oldest('id')->get() as $audit) {
             $antes = $audit->old_values['status'] ?? null;
             $depois = $audit->new_values['status'] ?? null;
@@ -73,8 +98,13 @@ class Solicitacao extends Model implements Auditable
                     $acao = 'Enviada para análise';
                     $detalhe = null;
                 }
+            } elseif ($audit->event == 'status' && $depois == 'aprovado' && str_starts_with((string) $detalhe, self::APROVADA_POR_CONVITE)) {
+                $acao = 'Aprovada por código de convite';
+                $quem = $this->convite?->user?->name;
             } elseif ($audit->event == 'status' && $depois == 'aprovado') {
                 $acao = 'Aprovada';
+            } elseif ($audit->event == 'status' && $depois == 'bloqueado') {
+                $acao = 'Acesso bloqueado';
             } elseif ($audit->event == 'status' && $depois == 'rejeitado' && $detalhe == self::REJEICAO_AUTOMATICA) {
                 $acao = 'Rejeitada automaticamente';
             } elseif ($audit->event == 'status' && $depois == 'rejeitado') {
@@ -93,12 +123,13 @@ class Solicitacao extends Model implements Auditable
 
             $historico[] = [
                 'data' => $audit->created_at,
-                'quem' => $audit->user?->name ?? ($acao == 'Rejeitada automaticamente' ? 'Sistema' : 'Visitante'),
+                'quem' => $quem ?? $audit->user?->name ?? (in_array($acao, ['Rejeitada automaticamente', 'Acesso bloqueado']) ? 'Sistema' : 'Visitante'),
                 'acao' => $acao,
-                'cor' => $depois == 'aprovado' ? 'success' : ($depois == 'rejeitado' ? 'danger' : 'secondary'),
+                'cor' => $depois == 'aprovado' ? 'success' : (in_array($depois, ['rejeitado', 'bloqueado']) ? 'danger' : 'secondary'),
                 'detalhe' => $detalhe,
                 'ip' => $audit->ip_address,
             ];
+            $quem = null;
         }
 
         return $historico;
@@ -166,6 +197,14 @@ class Solicitacao extends Model implements Auditable
     }
 
     /**
+     * Rejeitada ou bloqueada: o visitante pode fazer um novo pedido pelo portal
+     */
+    public function encerrada()
+    {
+        return in_array($this->status, ['rejeitado', 'bloqueado']);
+    }
+
+    /**
      * Classe de cor do Bootstrap para o status atual
      */
     public function cor()
@@ -175,6 +214,9 @@ class Solicitacao extends Model implements Auditable
         }
         if ($this->status == 'rejeitado') {
             return 'danger';
+        }
+        if ($this->status == 'bloqueado') {
+            return 'dark';
         }
 
         return 'warning';
